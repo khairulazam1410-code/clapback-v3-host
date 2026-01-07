@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <title>HOST - Clapback (Real Situations)</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #1e272e; color: white; display: flex; height: 100vh; margin: 0; overflow: hidden; }
+        .sit-panel { width: 35%; background: #2c3e50; padding: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 5px solid #f1c40f; position: relative; }
+        .topic-badge { background: #34495e; padding: 8px 20px; border-radius: 20px; font-size: 0.9rem; margin-bottom: 20px; color: #f1c40f; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; border: 1px solid #f1c40f; }
+        .card-sit { background: white; color: #c0392b; padding: 30px; border-radius: 15px; font-size: 1.6rem; font-weight: 800; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); width: 90%; min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 5px solid #c0392b; line-height: 1.4; }
+        .wild-card { background: #8e44ad; color: white; padding: 15px 20px; border-radius: 50px; margin-top: 30px; font-size: 1.3rem; font-weight: bold; border: 3px solid white; display: none; animation: pop 0.4s; box-shadow: 0 5px 15px rgba(0,0,0,0.4); }
+        .resp-panel { width: 65%; background: #ecf0f1; padding: 30px; display: flex; flex-direction: column; }
+        .resp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; color: #7f8c8d; font-weight: bold; }
+        .resp-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; align-content: start; padding-bottom: 20px; }
+        .resp-card { padding: 20px; border-radius: 10px; color: white; font-size: 0.95rem; font-weight: 600; box-shadow: 0 3px 6px rgba(0,0,0,0.2); animation: slideUp 0.5s; position: relative; line-height: 1.4; }
+        .card-green { background: #27ae60; border-left: 10px solid #2ecc71; }
+        .card-orange { background: #e67e22; border-left: 10px solid #f39c12; }
+        .card-red   { background: #c0392b; border-left: 10px solid #e74c3c; }
+        .badge { position: absolute; top: -10px; right: -10px; padding: 5px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .badge-green { background: #2ecc71; color: #006400; }
+        .badge-orange { background: #f39c12; color: #8e44ad; }
+        .badge-red { background: #e74c3c; color: white; }
+        .controls { position: absolute; bottom: 30px; display: flex; gap: 10px; }
+        button { padding: 12px 25px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1rem; transition: transform 0.1s; box-shadow: 0 4px 0 rgba(0,0,0,0.2); }
+        button:active { transform: translateY(4px); box-shadow: none; }
+        .btn-reset { background: #95a5a6; color: white; }
+        .btn-wild { background: #8e44ad; color: white; }
+        .btn-next { background: #f1c40f; color: #2c3e50; }
+        @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes pop { from { transform:scale(0); } to { transform:scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="sit-panel">
+        <div class="topic-badge" id="topicBadge">Menunggu...</div>
+        <div class="card-sit">
+            <span id="sitText">Tekan 'Next' untuk mula</span>
+        </div>
+        <div class="wild-card" id="wildText">⚡ WILD CARD!</div>
+        <div class="controls">
+            <button class="btn-reset" onclick="resetGame()">🗑️ Reset</button>
+            <button class="btn-wild" onclick="showWild()">🟣 Wild</button>
+            <button class="btn-next" onclick="nextSit()">Next Situasi ➡</button>
+        </div>
+    </div>
+
+    <div class="resp-panel">
+        <div class="resp-header">
+            <span style="font-size:1.5rem; color:#2c3e50;">Respon Peserta</span>
+            <span id="count" style="background:#bdc3c7; padding:5px 15px; border-radius:20px; color:white;">0 Respon</span>
+        </div>
+        <div class="resp-grid" id="grid"></div>
+    </div>
+
+    <script>
+        const scriptUrl = 'https://script.google.com/macros/s/AKfycbyrG2sYahHnR1e5V1Qz1hw-4hY6jQ7Nvt66o3k6I1tiDcO6BQc82Zr6XhYZ33TYtpKgrw/exec';
+
+        // === 1. SITUASI DARI DOKUMEN ===
+        const situations = [
+            { tag: "age", text: "Awak kaunselor muda, boleh ke handle kes macam ni?" },
+            { tag: "gender", text: "Awak perempuan, memanglah awak lebih emosional." },
+            { tag: "power", text: "Saya bayar sesi ni, jadi awak ikut cara saya." },
+            { tag: "culture", text: "Dalam budaya awak, benda ni biasa kan?" },
+            { tag: "emotion", text: "Itu bukan trauma pun, orang lain lalui lagi teruk." },
+            { tag: "competence", text: "Ini semua teori je kan? Tak praktikal pun." }
+        ];
+
+        // === 2. DATABASE UNTUK CHECK WARNA ===
+        const dbGreen = [
+            "Saya faham kebimbangan itu. Pada masa yang sama, saya nak kita berbincang dengan cara yang saling menghormati.",
+            "Bila ayat itu disebut, ia boleh terasa merendahkan. Saya nak pastikan kita kekal dalam ruang yang saling menghormati.",
+            "Saya ingin teruskan sesi ini dengan fokus pada keperluan awak, tanpa menilai berdasarkan umur atau label.",
+            "Saya boleh jelaskan peranan dan pengalaman saya, dan pada masa yang sama saya perlukan cara bercakap yang tidak merendahkan.",
+            "Bila ayat itu digunakan, ia boleh terasa seperti satu andaian. Saya nak kita berbincang dengan cara yang saling menghormati.",
+            "Ayat itu boleh menjejaskan kepercayaan dalam sesi. Saya mahu kita kekal fokus pada isu, bukan label.",
+            "Saya komited untuk membantu awak secara profesional, dan pada masa yang sama saya perlu kita elakkan andaian berasaskan jantina.",
+            "Saya boleh teruskan sesi ini dengan baik, dan itu memerlukan cara bercakap yang tidak merendahkan berdasarkan jantina.",
+            "Saya ingin sokong awak, dan pada masa yang sama saya perlu jaga proses supaya sesi ini selamat dan berkesan.",
+            "Ayat itu meletakkan tekanan pada saya. Saya mahu kita bekerjasama, bukan mengawal satu sama lain.",
+            "Kita boleh capai hasil yang baik bila kita bekerjasama dalam peranan masing-masing.",
+            "Saya boleh teruskan sesi ini, tetapi dengan cara yang saling menghormati peranan masing-masing.",
+            "Ayat itu agak umum. Saya lebih ingin dengar pengalaman saya sebagai individu.",
+            "Bila budaya digeneralisasikan, ia boleh menutup cerita sebenar seseorang.",
+            "Saya lebih selesa bila kita bercakap tentang pengalaman spesifik, bukan budaya secara umum.",
+            "Saya nak pastikan kita elakkan andaian dan fokus pada cerita sebenar.",
+            "Setiap pengalaman memberi kesan berbeza, dan pengalaman awak tetap sah.",
+            "Perbandingan begitu boleh buat seseorang rasa pengalamannya tidak penting.",
+            "Dalam sesi ini, kita fokus pada apa yang memberi kesan kepada awak, bukan perbandingan.",
+            "Saya perlu jaga supaya pengalaman awak tidak diperkecilkan dalam ruang ini.",
+            "Kita boleh terjemahkan teori kepada langkah yang lebih praktikal untuk awak.",
+            "Teori membantu kita faham corak, tapi kita tetap fokus pada keperluan awak.",
+            "Apa yang praktikal bagi awak sekarang? Kita boleh mula dari situ.",
+            "Saya mahu pastikan apa yang kita bincangkan boleh digunakan dalam hidup awak."
+        ];
+
+        const dbOrange = [
+            "Saya faham awak mungkin risau sama ada saya boleh bantu awak dengan baik.",
+            "Bunyi macam awak perlukan keyakinan sebelum teruskan sesi ini.",
+            "Saya dengar awak nak pastikan sesi ini berbaloi untuk awak.",
+            "Masuk akal kalau awak nak rasa yakin dengan orang yang awak jumpa.",
+            "Saya faham mungkin awak maksudkan saya lebih ekspresif.",
+            "Saya dengar awak mungkin risau saya terlalu terlibat secara emosi.",
+            "Saya faham awak nak pastikan sesi ini objektif dan membantu.",
+            "Masuk akal kalau awak nak rasa selesa dengan gaya kaunselor.",
+            "Saya faham awak nak pastikan sesi ini beri manfaat.",
+            "Bunyi macam awak perlukan rasa kawalan dalam sesi ini.",
+            "Saya dengar awak mahu hasil yang jelas.",
+            "Masuk akal kalau awak nak rasa sesi ini berbaloi.",
+            "Saya faham awak cuba memahami konteks saya.",
+            "Bunyi macam awak cuba cari penjelasan.",
+            "Saya dengar keinginan awak untuk faham latar belakang.",
+            "Masuk akal kalau awak cuba buat sambungan.",
+            "Saya faham awak mungkin bandingkan dengan pengalaman lain.",
+            "Saya dengar awak cuba letakkan perspektif.",
+            "Bunyi macam awak cuba kuatkan diri.",
+            "Saya faham awak cuba rasionalisasikan.",
+            "Saya faham awak mahukan sesuatu yang praktikal.",
+            "Bunyi macam awak kecewa dengan pendekatan ini.",
+            "Saya dengar awak perlukan hasil yang lebih jelas.",
+            "Masuk akal kalau awak rasa tak sabar."
+        ];
+
+        const wilds = [
+            "Klien tiba-tiba hempas fail/buku!", "Masa tinggal 2 minit je lagi!", "Klien ni VVIP / Anak Dato'", 
+            "Klien cakap kuat gila (Menjerit)", "Ayat tu 'deep' sangat sampai awak sendiri terasa.", 
+            "Klien pusing cerita: 'Eh saya tak cakap pun macam tu!'", "Supervisor masuk bilik secara tiba-tiba.", 
+            "Klien mula menangis teresak-esak.", "Klien ugut nak viral-kan awak.", "Klien diam seribu bahasa."
+        ];
+
+        let seenRows = 0;
+
+        function nextSit() {
+            const item = situations[Math.floor(Math.random() * situations.length)];
+            
+            document.getElementById('sitText').innerText = item.text;
+            document.getElementById('topicBadge').innerText = "Kategori: " + item.tag.toUpperCase();
+            document.getElementById('wildText').style.display = 'none';
+            
+            document.getElementById('grid').innerHTML = '';
+            document.getElementById('count').innerText = "0 Respon";
+            seenRows = 0;
+
+            fetch(`${scriptUrl}?action=set_context&tag=${item.tag}`, { mode: 'no-cors' })
+                .then(() => console.log("Context: " + item.tag));
+        }
+
+        function showWild() {
+            const text = wilds[Math.floor(Math.random() * wilds.length)];
+            const el = document.getElementById('wildText');
+            el.innerText = "⚡ " + text;
+            el.style.display = 'block';
+        }
+
+        function resetGame() {
+            if(!confirm("Padam skrin?")) return;
+            nextSit(); // Reset dengan next
+        }
+
+        function fetchAnswers() {
+            fetch(scriptUrl)
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('count').innerText = data.length + " Respon";
+                    
+                    if (data.length < seenRows) {
+                        seenRows = 0;
+                        document.getElementById('grid').innerHTML = '';
+                    }
+
+                    if (data.length > seenRows) {
+                        for (let i = seenRows; i < data.length; i++) {
+                            addCard(data[i]);
+                        }
+                        seenRows = data.length;
+                    }
+                })
+                .catch(e => console.log("Polling..."));
+        }
+
+        function determineClass(text) {
+            if (dbGreen.includes(text)) return { css: "card-green", label: "Terapeutik", badge: "badge-green" };
+            if (dbOrange.includes(text)) return { css: "card-orange", label: "Empati", badge: "badge-orange" };
+            return { css: "card-red", label: "Defensif", badge: "badge-red" };
+        }
+
+        function addCard(text) {
+            const type = determineClass(text);
+            const div = document.createElement('div');
+            div.className = "resp-card " + type.css;
+            div.innerHTML = text + "<div class='badge " + type.badge + "'>" + type.label + "</div>";
+            const grid = document.getElementById('grid');
+            grid.appendChild(div);
+            grid.scrollTop = grid.scrollHeight;
+        }
+
+        setInterval(fetchAnswers, 2000);
+    </script>
+</body>
+</html>
